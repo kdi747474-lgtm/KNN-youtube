@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CommentLens — YouTube 댓글 분석</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+
+  <!-- ─── HERO ─── -->
+  <header class="hero" id="hero">
+    <div class="hero-bg-grid"></div>
+    <div class="hero-content">
+      <div class="logo">
+        <svg class="logo-icon" viewBox="0 0 36 36" fill="none">
+          <rect width="36" height="36" rx="10" fill="#ff2d55"/>
+          <circle cx="18" cy="18" r="7" fill="white" opacity="0.15"/>
+          <circle cx="18" cy="18" r="4" fill="white"/>
+          <path d="M18 4 Q28 18 18 32 Q8 18 18 4Z" fill="white" opacity="0.08"/>
+        </svg>
+        <span class="logo-text">CommentLens</span>
+      </div>
+      <h1 class="hero-title">
+        댓글 속의 <em>진짜 목소리</em>를<br/>데이터로 꺼내다
+      </h1>
+      <p class="hero-sub">YouTube URL을 입력하면 AI가 댓글을 분석해 핵심 지표와 인사이트를 시각화합니다</p>
+
+      <form class="search-form" id="searchForm">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22.54 6.42a2.78 2.78 0 0 0-1.95-1.96C18.88 4 12 4 12 4s-6.88 0-8.59.46a2.78 2.78 0 0 0-1.95 1.96A29 29 0 0 0 1 12a29 29 0 0 0 .46 5.58A2.78 2.78 0 0 0 3.41 19.6C5.12 20 12 20 12 20s6.88 0 8.59-.46a2.78 2.78 0 0 0 1.95-1.95A29 29 0 0 0 23 12a29 29 0 0 0-.46-5.58z"/>
+            <polygon points="9.75 15.02 15.5 12 9.75 8.98 9.75 15.02" fill="currentColor" stroke="none"/>
+          </svg>
+          <input
+            type="text"
+            id="urlInput"
+            class="search-input"
+            placeholder="YouTube URL 또는 영상 ID를 입력하세요"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button type="submit" class="search-btn" id="searchBtn">
+            <span class="btn-text">분석 시작</span>
+            <svg class="btn-arrow" viewBox="0 0 20 20" fill="currentColor">
+              <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z"/>
+            </svg>
+          </button>
+        </div>
+        <div class="search-error" id="searchError"></div>
+      </form>
+
+      <div class="hero-badges">
+        <span class="badge">💬 최대 200개 댓글 분석</span>
+        <span class="badge">🤖 GPT-4o-mini 감성 분석</span>
+        <span class="badge">📊 실시간 시각화</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ─── LOADING ─── -->
+  <section class="loading-section" id="loadingSection" style="display:none">
+    <div class="loading-ring">
+      <svg viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="50" fill="none" stroke="#1a2235" stroke-width="8"/>
+        <circle cx="60" cy="60" r="50" fill="none" stroke="url(#loadGrad)" stroke-width="8"
+                stroke-linecap="round" stroke-dasharray="80 235" class="loading-arc"/>
+        <defs>
+          <linearGradient id="loadGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#ff2d55"/>
+            <stop offset="100%" stop-color="#818cf8"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+    <div class="loading-steps">
+      <div class="loading-step active" id="step1">
+        <span class="step-dot"></span>
+        <span>YouTube에서 댓글 수집 중...</span>
+      </div>
+      <div class="loading-step" id="step2">
+        <span class="step-dot"></span>
+        <span>AI가 감성 분석 중...</span>
+      </div>
+      <div class="loading-step" id="step3">
+        <span class="step-dot"></span>
+        <span>인사이트 생성 중...</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── RESULTS ─── -->
+  <main class="results" id="results" style="display:none">
+
+    <!-- Video Info -->
+    <section class="video-strip" id="videoStrip">
+      <div class="container">
+        <div class="video-info">
+          <img class="video-thumb" id="videoThumb" src="" alt="thumbnail" />
+          <div class="video-meta">
+            <div class="video-channel" id="videoChannel"></div>
+            <h2 class="video-title" id="videoTitle"></h2>
+            <div class="video-stats-row">
+              <span class="vstat"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z"/></svg><span id="viewCount"></span></span>
+              <span class="vstat"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M2 10.5a1.5 1.5 0 113 0v6a1.5 1.5 0 01-3 0v-6zM6 10.333v5.43a2 2 0 001.106 1.79l.05.025A4 4 0 008.943 18h5.416a2 2 0 001.962-1.608l1.2-6A2 2 0 0015.56 8H12V4a2 2 0 00-2-2 1 1 0 00-1 1v.667a4 4 0 01-.8 2.4L6.8 7.933a4 4 0 00-.8 2.4z"/></svg><span id="likeCount"></span></span>
+              <span class="vstat"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z"/></svg><span id="commentCount"></span></span>
+            </div>
+          </div>
+          <a class="video-link" id="videoLink" href="#" target="_blank">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path d="M11 3a1 1 0 100 2h2.586l-6.293 6.293a1 1 0 101.414 1.414L15 6.414V9a1 1 0 102 0V4a1 1 0 00-1-1h-5z"/><path d="M5 5a2 2 0 00-2 2v8a2 2 0 002 2h8a2 2 0 002-2v-3a1 1 0 10-2 0v3H5V7h3a1 1 0 000-2H5z"/></svg>
+            영상 보기
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Key Metrics -->
+    <section class="section">
+      <div class="container">
+        <div class="metrics-grid" id="metricsGrid"></div>
+      </div>
+    </section>
+
+    <!-- Sentiment + Score -->
+    <section class="section">
+      <div class="container">
+        <div class="sentiment-layout">
+          <!-- Sentiment Ring (signature) -->
+          <div class="card sentiment-card">
+            <div class="card-label">감성 분포</div>
+            <div class="sentiment-ring-wrap">
+              <canvas id="sentimentChart" width="260" height="260"></canvas>
+              <div class="ring-center">
+                <div class="ring-score" id="ringScore">—</div>
+                <div class="ring-label">종합 점수</div>
+              </div>
+            </div>
+            <div class="sentiment-legend" id="sentimentLegend"></div>
+          </div>
+
+          <!-- Score Gauge + Summary -->
+          <div class="card summary-card">
+            <div class="card-label">AI 종합 요약</div>
+            <div class="score-gauge-wrap">
+              <canvas id="gaugeChart" width="220" height="130"></canvas>
+              <div class="gauge-labels">
+                <span>부정</span>
+                <span id="gaugeValue">0</span>
+                <span>긍정</span>
+              </div>
+            </div>
+            <p class="summary-text" id="summaryText"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Keywords + Themes -->
+    <section class="section">
+      <div class="container">
+        <div class="charts-row">
+          <div class="card chart-card">
+            <div class="card-label">주요 키워드</div>
+            <div class="chart-wrap">
+              <canvas id="keywordsChart"></canvas>
+            </div>
+          </div>
+          <div class="card chart-card">
+            <div class="card-label">콘텐츠 주제 분포</div>
+            <div class="chart-wrap">
+              <canvas id="themesChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Insights -->
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <h3 class="section-title">핵심 인사이트</h3>
+          <span class="section-sub">AI가 발견한 5가지 핵심 인사이트</span>
+        </div>
+        <div class="insights-grid" id="insightsGrid"></div>
+      </div>
+    </section>
+
+    <!-- Highlight Comments -->
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <h3 class="section-title">주목할 댓글</h3>
+          <span class="section-sub">AI가 선별한 대표 댓글 5개</span>
+        </div>
+        <div class="comments-grid" id="commentsGrid"></div>
+      </div>
+    </section>
+
+    <!-- Creator Advice + Requests -->
+    <section class="section">
+      <div class="container">
+        <div class="advice-layout">
+          <div class="card advice-card">
+            <div class="card-label">크리에이터 조언</div>
+            <div id="adviceList"></div>
+          </div>
+          <div class="card requests-card">
+            <div class="card-label">시청자 요청사항</div>
+            <div id="requestsList"></div>
+            <div class="improvement-box" id="improvementBox"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Audience Persona -->
+    <section class="section">
+      <div class="container">
+        <div class="card persona-card" id="personaCard"></div>
+      </div>
+    </section>
+
+    <!-- Re-analyze -->
+    <section class="section section-end">
+      <div class="container center">
+        <button class="reanalyze-btn" id="reanalyzeBtn">
+          <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z"/></svg>
+          다른 영상 분석하기
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
